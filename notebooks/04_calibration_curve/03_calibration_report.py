@@ -51,6 +51,7 @@ def _(Path, os, sys):
         get_batch_name,
         gm_summary,
         gm_table,
+        i_ds_at,
         i_ds_window_mean,
         parse_measurement_name,
         pick_v_read,
@@ -78,6 +79,7 @@ def _(Path, os, sys):
         gm_summary,
         gm_table,
         hdf5_files,
+        i_ds_at,
         i_ds_window_mean,
         list_measurements,
         parse_measurement_name,
@@ -677,6 +679,160 @@ def _(df_pts, df_win, fit_calibration, mo, pd):
 
 @app.cell(hide_code=True)
 def _(
+    MIN_POINTS,
+    V_READ,
+    V_WINDOW_SIDE,
+    df_pts,
+    df_win,
+    get_window,
+    hdf5_path,
+    i_ds_at,
+    i_ds_window_mean,
+    mo,
+    parse_measurement_name,
+    plt,
+    read_all_curves,
+    selected_measurements,
+    window_bounds,
+):
+    _window = get_window()
+    _condition_order = [
+        "Ref", "E-12", "E-13", "E-14", "E-15", "E-16", "E-17"
+    ]
+    _devices = sorted(
+        {parse_measurement_name(m)[0] for m in selected_measurements}
+    )
+
+    _curves_by_condition = {}
+    for _m in selected_measurements:
+        _dev, _, _cond, _ = parse_measurement_name(_m)
+        _curves = [
+            c
+            for c in read_all_curves(hdf5_path, _m, direction="fwd")
+            if len(c["v_gs"]) >= MIN_POINTS
+        ]
+        _curves_by_condition.setdefault((_dev, _cond), []).extend(_curves)
+
+    _cmap = plt.cm.viridis
+    _colors = {
+        c: _cmap(k / (len(_condition_order) - 1))
+        for k, c in enumerate(_condition_order)
+    }
+
+    _n = len(_devices)
+    _fig, _axes = plt.subplots(
+        2, _n, figsize=(4.8 * _n, 8.0), sharex=True, squeeze=False
+    )
+
+    for _col, _dev in enumerate(_devices):
+        _ax_pt = _axes[0, _col]
+        _ax_win = _axes[1, _col]
+        _ax_pt.set_title(_dev, fontsize=11)
+
+        _first_curve = next(
+            (
+                c
+                for (d, _), cs in _curves_by_condition.items()
+                if d == _dev
+                for c in cs
+            ),
+            None,
+        )
+        _lo, _hi = (None, None)
+        if _first_curve is not None:
+            _lo, _hi = window_bounds(
+                _first_curve["v_gs"], V_READ, _window, V_WINDOW_SIDE
+            )
+            _ax_win.axvspan(_lo, _hi, color="0.85", alpha=0.5, zorder=0)
+            _center = 0.5 * (_lo + _hi)
+        else:
+            _center = V_READ
+
+        for _cond in _condition_order:
+            _curves = _curves_by_condition.get((_dev, _cond), [])
+            _pt_row = df_pts[
+                (df_pts["device"] == _dev) & (df_pts["condition"] == _cond)
+            ]
+            _win_row = df_win[
+                (df_win["device"] == _dev) & (df_win["condition"] == _cond)
+            ]
+            if not _curves and _pt_row.empty and _win_row.empty:
+                continue
+
+            _color = _colors[_cond]
+            for _c in _curves:
+                _ax_pt.plot(
+                    _c["v_gs"], _c["i_ds"],
+                    "-", lw=0.5, color=_color, alpha=0.3,
+                )
+                _ax_win.plot(
+                    _c["v_gs"], _c["i_ds"],
+                    "-", lw=0.5, color=_color, alpha=0.3,
+                )
+                _ax_pt.plot(
+                    V_READ,
+                    i_ds_at(_c["v_gs"], _c["i_ds"], V_READ),
+                    "o", ms=3, color=_color,
+                )
+                _ax_win.plot(
+                    _center,
+                    i_ds_window_mean(
+                        _c["v_gs"], _c["i_ds"],
+                        V_READ, _window, V_WINDOW_SIDE,
+                    ),
+                    "o", ms=3, color=_color,
+                )
+
+            if not _pt_row.empty:
+                _ax_pt.plot(
+                    V_READ, float(_pt_row["mean"].iloc[0]),
+                    "s", ms=7, color=_color,
+                    markeredgecolor="k", markeredgewidth=0.7,
+                )
+            if not _win_row.empty and _lo is not None:
+                _ax_win.plot(
+                    _center, float(_win_row["mean"].iloc[0]),
+                    "s", ms=7, color=_color,
+                    markeredgecolor="k", markeredgewidth=0.7,
+                )
+
+        _ax_pt.axvline(V_READ, color="gray", ls="--", lw=0.7)
+        _ax_win.axvline(V_READ, color="gray", ls="--", lw=0.7)
+        _ax_pt.grid(True, alpha=0.3)
+        _ax_win.grid(True, alpha=0.3)
+        _ax_win.set_xlabel(r"$V_{GS}$ (V)")
+
+    _axes[0, 0].set_ylabel("Punto único\n" + r"$I_{DS}$ (A)")
+    _axes[1, 0].set_ylabel("Ventana\n" + r"$I_{DS}$ (A)")
+
+    for _cond in _condition_order:
+        _axes[0, 0].plot([], [], color=_colors[_cond], label=_cond)
+    _axes[0, 0].plot([], [], "o", color="k", label="réplica")
+    _axes[0, 0].plot([], [], "s", color="k", markeredgecolor="k", label="media")
+    _axes[0, 0].legend(fontsize=7, ncol=2, loc="best")
+
+    if _lo is not None:
+        _axes[1, 0].axvspan(
+            _lo, _hi, color="0.85", alpha=0.5, label="ventana"
+        )
+    _axes[1, 0].plot([], [], "o", color="k", label="réplica")
+    _axes[1, 0].plot([], [], "s", color="k", markeredgecolor="k", label="media")
+    _axes[1, 0].legend(fontsize=7, loc="best")
+
+    _fig.suptitle(
+        f"Curvas por dispositivo — punto único vs ventana "
+        f"($V_{{READ}}={V_READ:.2f}$ V, $w={_window:.2f}$ V)",
+        fontsize=12,
+    )
+    _fig.tight_layout(rect=[0, 0, 1, 0.97])
+    _view = mo.as_html(_fig)
+    plt.close(_fig)
+    _view
+    return
+
+
+@app.cell(hide_code=True)
+def _(
     BATCH,
     V_READ,
     calibration_frame,
@@ -771,7 +927,10 @@ def _(
                     "--",
                     color="C3",
                     lw=1.6,
-                    label=f"ajuste batch: b={_coef[0]:+.3f}",
+                    label=(
+                        f"ajuste batch: R = {_coef[1]:+.3f} "
+                        f"{_coef[0]:+.3f}·log10(C)"
+                    ),
                 )
 
             _ax.axhline(0, color="gray", ls=":", lw=0.8)
@@ -880,6 +1039,50 @@ def _(
         _downloads = mo.md("_No hay resultados para descargar._")
 
     mo.vstack([_config, _downloads], gap=1)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.vstack(
+        [
+            mo.md("## Próximos experimentos"),
+            mo.hstack(
+                [
+                    mo.callout(
+                        mo.md("""
+                        ### 1. Control de especificidad
+
+                        **Transferencias solo con antígeno**, sin anticuerpo de
+                        captura, en PBS y con el mismo protocolo.
+
+                        - **Objetivo:** medir el desplazamiento de $V_{th}$.
+                        """),
+                        kind="info",
+                    ),
+                    mo.callout(
+                        mo.md("""
+                        ### 2. Efecto de matriz
+
+                        **Disoluciones de PBS con matriz de lágrima** en
+                        proporciones crecientes, cargadas con
+                        concentraciones conocidas de antígeno.
+
+                        - **Objetivo:** evaluar el comportamiento de la señal.
+                        - **Criterio:** recuperación cercana al 100 % y deriva
+                          aceptable tras el bloqueo/lavado.
+                        """),
+                        kind="info",
+                    ),
+                ],
+                justify="start",
+                align="start",
+                gap=1,
+                wrap=True,
+            ),
+        ],
+        gap=1,
+    )
     return
 
 
