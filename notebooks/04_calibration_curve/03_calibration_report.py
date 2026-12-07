@@ -696,9 +696,11 @@ def _(
     window_bounds,
 ):
     _window = get_window()
-    _condition_order = [
-        "Ref", "E-12", "E-13", "E-14", "E-15", "E-16", "E-17"
-    ]
+    _conditions = {parse_measurement_name(m)[2] for m in selected_measurements}
+    _condition_order = ["Ref"] + sorted(
+        (c for c in _conditions if c != "Ref"),
+        key=lambda c: int(c.split("-")[1]),
+    )
     _devices = sorted(
         {parse_measurement_name(m)[0] for m in selected_measurements}
     )
