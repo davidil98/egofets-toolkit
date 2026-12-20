@@ -17,6 +17,11 @@
       "path": "notebooks/04_calibration_curve/03_calibration_report.py"
     },
     {
+      "name": "Calibration curve (interactive)",
+      "description": "Interactive calibration report with Plotly figures and a microscope photo gallery.",
+      "path": "notebooks/04_calibration_curve/04_calibration_report_plotly.py"
+    },
+    {
       "name": "Data exploration",
       "description": "Inspect HDF5 files, measurements, datasets, and attributes.",
       "path": "notebooks/01_exploration/02_exploration_marimo.py"

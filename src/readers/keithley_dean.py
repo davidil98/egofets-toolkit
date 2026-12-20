@@ -227,18 +227,24 @@ def read_all_curves(hdf5_path, measurement_name, direction: str = "both"):
     with h5py.File(hdf5_path, 'r') as f:
         group = f[measurement_name]
         for curve_name in sorted(group.keys()):
+            if not curve_name.startswith("curve_"):
+                continue
+            curve = group[curve_name]
+            if not isinstance(curve, h5py.Group):
+                continue
             try:
-                curve = group[curve_name]
                 v_gs = curve['measured_V_GS'][:]
                 i_ds = curve['measured_I_DS'][:]
                 v_ds = curve['measured_V_DS'][:]
-                v_gs, i_ds = _select_direction(v_gs, i_ds, direction)
-                curves.append({
-                    'v_gs': v_gs,
-                    'i_ds': i_ds,
-                    'v_ds': v_ds,
-                    'curve_name': curve_name,
-                })
-            except:
-                raise ValueError(f"Los atributos 'measured_V_GS', 'measured_I_DS' o 'measured_V_DS' no existe en la curva {curve_name}.\nPor favor, verifique que la medición sea una medición de transferencia o salida. Recomendado usar: print_structure de base.py")
+            except KeyError:
+                # Curva vacía o malformada (p. ej. adquisición abortada): se
+                # omite en lugar de interrumpir la lectura de la medición.
+                continue
+            v_gs, i_ds = _select_direction(v_gs, i_ds, direction)
+            curves.append({
+                'v_gs': v_gs,
+                'i_ds': i_ds,
+                'v_ds': v_ds,
+                'curve_name': curve_name,
+            })
     return curves

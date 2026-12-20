@@ -1,0 +1,50 @@
+/* Tipografía más grande en general para el reporte interactivo de calibración.
+ *
+ * Marimo fija `html { font-size: 90% }` y la mayor parte de su interfaz
+ * (etiquetas de widgets, stats, botones, leyendas, markdown) usa `rem`.
+ * Escalar la raíz agranda todo de forma coherente; las figuras Plotly usan
+ * `px` y se ajustan por separado en `src/plotting_plotly.py`.
+ */
+
+html {
+  font-size: 125% !important;
+}
+
+.markdown.prose {
+  font-size: 1.15rem !important;
+  line-height: 1.65;
+}
+
+.markdown.prose h1 {
+  font-size: 2.35rem !important;
+}
+
+.markdown.prose h2 {
+  font-size: 1.8rem !important;
+}
+
+.markdown.prose h3 {
+  font-size: 1.45rem !important;
+}
+
+.markdown.prose p,
+.markdown.prose li,
+.markdown.prose .paragraph {
+  font-size: 1.15rem !important;
+}
+
+/* Controles (etiquetas de dropdown, multiselect, slider y botones). */
+label,
+button,
+select,
+input {
+  font-size: 1rem;
+}
+
+/* Ruta bajo cada miniatura de `mo.image`: más pequeña para que las
+ * miniaturas queden más juntas. */
+figure figcaption {
+  font-size: 0.6rem !important;
+  line-height: 1.25 !important;
+  margin-top: 0.2rem !important;
+}
