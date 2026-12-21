@@ -114,6 +114,9 @@ marimo run notebooks/02_transfer_curves/03_transfer_report.py
 # Export the same report as static HTML
 marimo export html notebooks/02_transfer_curves/03_transfer_report.py --no-include-code -o report.html
 
+# Export the same report as static PDF. --- Preferably through Marimo's web editor. ---
+marimo export pdf notebooks/04_calibration_curve/04_calibration_report_plotly.py --as=document --include-inputs --include-outputs --webpdf -o calibration_report_plotly.pdf
+
 # Open the consumer launcher (desktop control panel)
 python consumer/launcher.py
 ```
